@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración de Pedidos</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>Panel de Administración de Pedidos</h1>
+    </header>
+    <main>
+        <section id="auth-section">
+            <h2>Iniciar Sesión</h2>
+            <form id="login-form">
+                <input type="email" id="email" placeholder="Correo Electrónico" required>
+                <input type="password" id="password" placeholder="Contraseña" required>
+                <button type="submit">Iniciar Sesión</button>
+            </form>
+            <p id="auth-message"></p>
+        </section>
+
+        <section id="admin-panel" style="display:none;">
+            <h2>Bienvenido, <span id="user-email"></span>!</h2>
+            <button id="logout-button">Cerrar Sesión</button>
+
+            <h3>Gestión de Clientes</h3>
+            <form id="create-client-form">
+                <input type="text" id="client-ci" placeholder="C.I." required>
+                <input type="text" id="client-nombre" placeholder="Nombre" required>
+                <input type="email" id="client-email" placeholder="Email">
+                <input type="text" id="client-telefono" placeholder="Teléfono">
+                <input type="text" id="client-direccion" placeholder="Dirección">
+                <button type="submit">Crear Cliente</button>
+            </form>
+            <h4>Clientes Registrados</h4>
+            <ul id="client-list"></ul>
+
+            <h3>Gestión de Productos</h3>
+            <form id="create-product-form">
+                <input type="text" id="product-nombre" placeholder="Nombre del Producto" required>
+                <input type="text" id="product-descripcion" placeholder="Descripción">
+                <input type="number" id="product-precio" placeholder="Precio" step="0.01" required>
+                <button type="submit">Crear Producto</button>
+            </form>
+            <h4>Productos Registrados</h4>
+            <ul id="product-list"></ul>
+
+            <h3>Gestión de Pedidos</h3>
+            <form id="create-pedido-form">
+                <input type="text" id="pedido-producto" placeholder="Producto" required>
+                <input type="text" id="pedido-descripcion" placeholder="Descripción">
+                <input type="number" id="pedido-cantidad" placeholder="Cantidad" required>
+                <input type="number" id="pedido-precio-unitario" placeholder="Precio Unitario" step="0.01" required>
+                <input type="number" id="pedido-precio-total" placeholder="Precio Total" step="0.01" required>
+                <input type="text" id="pedido-modalidad-pago" placeholder="Modalidad de Pago" required>
+                <input type="number" id="pedido-cliente-id" placeholder="ID Cliente" required>
+                <button type="submit">Crear Pedido</button>
+            </form>
+            <h4>Pedidos Registrados</h4>
+            <ul id="pedido-list"></ul>
+        </section>
+    </main>
+    <script src="/static/script.js"></script>
+</body>
+</html>
