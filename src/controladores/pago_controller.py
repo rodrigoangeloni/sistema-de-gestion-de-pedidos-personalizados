@@ -3,7 +3,7 @@
 from sqlalchemy.orm import Session
 from ..modelos.pago import Pago
 from ..modelos.pedido import Pedido # Necesario para actualizar el estado del pedido
-from ..db import get_session # Importar get_session
+from ..db import SessionLocal # Usar SessionLocal
 from ..api_v1.schemas.pago_schemas import PagoCreate # Importar esquema Pydantic
 from .pedido_controller import actualizar_estado_pago_pedido # Importar la nueva función
 

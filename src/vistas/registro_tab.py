@@ -3,7 +3,8 @@ try:
 except ImportError:
     raise ImportError("PyQt5 no está instalado. Instala con 'pip install PyQt5'")
 
-from controladores.cliente_controller import guardar_cliente, validar_cliente_datos # Importar la función de validación
+from src.controladores.cliente_controller import guardar_cliente, validar_cliente_datos # Importar la función de validación
+from src.db import SessionLocal # Importar SessionLocal
 
 class RegistroTab(QWidget):
     def __init__(self):
@@ -45,7 +46,8 @@ class RegistroTab(QWidget):
             return
 
         try:
-            guardar_cliente(ci, nombre, email, telefono, direccion)
+            with SessionLocal() as session: # Usar SessionLocal para obtener la sesión
+                guardar_cliente(ci, nombre, email, telefono, direccion, db_session=session)
             QMessageBox.information(self, "Éxito", "Cliente guardado correctamente.")
             self.ci_input.clear()
             self.nombre_input.clear()

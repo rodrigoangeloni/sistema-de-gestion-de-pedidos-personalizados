@@ -1,6 +1,7 @@
 from PyQt5.QtWidgets import QDialog, QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QLabel
 from PyQt5.QtCore import Qt
-from controladores.historial_controller import obtener_historial_completo_pedido
+from src.db import SessionLocal
+from src.controladores.historial_controller import obtener_historial_completo_pedido
 
 class HistorialDialog(QDialog):
     def __init__(self, pedido_id, parent=None):
@@ -14,7 +15,9 @@ class HistorialDialog(QDialog):
         self.historial_table = QTableWidget()
         self.historial_table.setColumnCount(3) # Fecha, Estado, Observación
         self.historial_table.setHorizontalHeaderLabels(["Fecha", "Estado", "Observación"])
-        self.historial_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        header = self.historial_table.horizontalHeader()
+        if header:
+            header.setSectionResizeMode(QHeaderView.Stretch)
         self.historial_table.setEditTriggers(QTableWidget.NoEditTriggers)
         
         main_layout.addWidget(self.historial_table)
@@ -22,7 +25,8 @@ class HistorialDialog(QDialog):
         self.cargar_historial(pedido_id)
 
     def cargar_historial(self, pedido_id):
-        historial_items = obtener_historial_completo_pedido(pedido_id)
+        with SessionLocal() as session:
+            historial_items = obtener_historial_completo_pedido(session, pedido_id)
         
         self.historial_table.setRowCount(0) # Limpiar tabla
         for row_idx, item in enumerate(historial_items):

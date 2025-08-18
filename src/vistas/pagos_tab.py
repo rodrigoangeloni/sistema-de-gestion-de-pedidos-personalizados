@@ -7,9 +7,12 @@ except ImportError:
     raise ImportError("PyQt5 no está instalado. Instala con 'pip install PyQt5'")
 
 from PyQt5.QtCore import QDate, Qt
-from controladores.pago_controller import guardar_pago, PagoController
-from controladores.pedido_controller import PedidoController # Para obtener pedidos
-from db import get_session
+# Importar funciones directamente ya que no son clases
+from src.controladores.pago_controller import registrar_pago, obtener_pagos_por_pedido, calcular_saldo_pendiente
+from src.controladores.pedido_controller import obtener_pedidos # Para obtener pedidos
+from src.db import SessionLocal # Usar SessionLocal
+from src.api_v1.schemas.pago_schemas import PagoCreate # Importar el esquema Pydantic
+import datetime # Importar datetime
 
 class PagosTab(QWidget):
     def __init__(self):
@@ -61,7 +64,9 @@ class PagosTab(QWidget):
         self.pagos_table = QTableWidget()
         self.pagos_table.setColumnCount(5) # ID, Monto, Fecha, Método, Estado
         self.pagos_table.setHorizontalHeaderLabels(["ID Pago", "Monto", "Fecha", "Método", "Estado"])
-        self.pagos_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        header = self.pagos_table.horizontalHeader() # Obtener el encabezado
+        if header: # Verificar si el encabezado no es None
+            header.setSectionResizeMode(QHeaderView.Stretch)
         self.pagos_table.setEditTriggers(QTableWidget.NoEditTriggers)
         
         main_layout.addWidget(self.pagos_table)
@@ -79,9 +84,9 @@ class PagosTab(QWidget):
     def cargar_pedidos(self):
         """Carga los pedidos en el QComboBox."""
         self.pedido_combo.clear()
-        with get_session() as session:
-            controller = PedidoController(session)
-            pedidos_data = controller.obtener_pedidos() # Obtener todos los pedidos como tuplas
+        with SessionLocal() as session: # Usar SessionLocal
+            # controller = PedidoController(session) # Eliminar esta línea
+            pedidos_data = obtener_pedidos(session) # Llamar directamente a la función
         
         if not pedidos_data:
             self.pedido_combo.addItem("No hay pedidos registrados", None)
@@ -101,10 +106,10 @@ class PagosTab(QWidget):
         if pedido_id is None:
             return
 
-        with get_session() as session:
-            pago_controller = PagoController(session)
-            pagos = pago_controller.obtener_pagos_por_pedido(pedido_id)
-            saldo_pendiente, precio_total = pago_controller.calcular_saldo_pendiente(pedido_id)
+        with SessionLocal() as session: # Usar SessionLocal
+            # pago_controller = PagoController(session) # Eliminar esta línea
+            pagos = obtener_pagos_por_pedido(session, pedido_id) # Llamar directamente a la función
+            saldo_pendiente, precio_total = calcular_saldo_pendiente(session, pedido_id) # Llamar directamente a la función
 
         if saldo_pendiente is not None:
             self.saldo_label.setText(f"Saldo Pendiente: ${saldo_pendiente:,.2f} / ${precio_total:,.2f}")
@@ -138,13 +143,20 @@ class PagosTab(QWidget):
         estado = self.estado_input.currentText() # Estado del pago: "realizado" o "pendiente"
 
         try:
-            guardar_pago(
-                pedido_id=pedido_id,
-                monto=monto,
-                fecha=fecha,
-                metodo=metodo,
-                estado=estado
-            )
+            # Asumiendo que registrar_pago necesitará la sesión
+            with SessionLocal() as session:
+                # Usar registrar_pago en lugar de guardar_pago
+                pago_data = PagoCreate( # Crear una instancia de PagoCreate
+                    pedido_id=pedido_id,
+                    monto=monto,
+                    fecha=datetime.datetime.combine(fecha, datetime.time.min), # Convertir date a datetime
+                    metodo=metodo,
+                    estado=estado
+                )
+                registrar_pago(
+                    db=session,
+                    pago_data=pago_data # Pasar la instancia de PagoCreate
+                )
             QMessageBox.information(self, "Éxito", "Pago registrado correctamente.")
             self.monto_input.clear()
             self.fecha_input.setDate(QDate.currentDate())

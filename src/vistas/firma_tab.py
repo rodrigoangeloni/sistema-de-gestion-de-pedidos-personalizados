@@ -4,10 +4,10 @@ except ImportError:
     raise ImportError("PyQt5 no está instalado. Instala con 'pip install PyQt5'")
 
 import datetime
-from modelos.pedido import Pedido
-from modelos.cliente import Cliente
-from modelos.firma_digital import FirmaDigital
-from db import get_session # Usar get_session
+from src.modelos.pedido import Pedido
+from src.modelos.cliente import Cliente
+from src.modelos.firma_digital import FirmaDigital
+from src.db import get_session # Usar get_session
 
 class FirmaTab(QWidget):
     def __init__(self):

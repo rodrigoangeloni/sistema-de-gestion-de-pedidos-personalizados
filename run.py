@@ -4,6 +4,7 @@ from alembic import command
 import uvicorn
 import os
 from dotenv import load_dotenv
+import subprocess
 
 # Cargar variables de entorno
 load_dotenv()
@@ -42,9 +43,8 @@ def run_api(host: str = "127.0.0.1", port: int = 8000, reload: bool = True, log_
 def run_desktop():
     """Inicia la aplicación de escritorio."""
     typer.echo("Iniciando aplicación de escritorio...")
-    # Importar y ejecutar la aplicación de escritorio
-    from src.main import main as desktop_main
-    desktop_main()
+    # Se utiliza subprocess para evitar problemas de importación de módulos con GUI
+    subprocess.run(["python", "-m", "src.main"])
 
 if __name__ == "__main__":
     app()

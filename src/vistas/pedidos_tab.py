@@ -8,10 +8,12 @@ except ImportError:
     raise ImportError("PyQt5 no está instalado. Instala con 'pip install PyQt5'")
 
 from PyQt5.QtCore import QDate, Qt
-from controladores.pedido_controller import guardar_pedido, PedidoController
-from controladores.cliente_controller import obtener_clientes
-from db import get_session # Importar get_session para usarlo en la carga de pedidos
-from vistas.historial_dialog import HistorialDialog # Importar el nuevo diálogo de historial
+from src.controladores.pedido_controller import guardar_pedido, obtener_pedidos
+from src.api_v1.schemas.pedido_schemas import PedidoCreate
+from datetime import datetime
+from src.controladores.cliente_controller import obtener_clientes
+from src.db import SessionLocal # Importar SessionLocal para gestionar la sesión de DB
+from src.vistas.historial_dialog import HistorialDialog # Importar el nuevo diálogo de historial
 
 class PedidosTab(QWidget):
     def __init__(self):
@@ -92,7 +94,8 @@ class PedidosTab(QWidget):
         
         # Obtener la cabecera y establecer el modo de redimensionamiento
         header = self.pedidos_table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.Stretch) # Aplicar a todas las columnas
+        if header: # Asegurarse de que el encabezado no sea None
+            header.setSectionResizeMode(QHeaderView.Stretch) # Aplicar a todas las columnas
         
         main_layout.addWidget(self.pedidos_table)
         
@@ -105,7 +108,8 @@ class PedidosTab(QWidget):
 
     def cargar_clientes(self):
         self.cliente_combo.clear()
-        clientes_data = obtener_clientes() # Ahora devuelve tuplas (nombre, ci, id)
+        with SessionLocal() as session: # Usar SessionLocal para obtener la sesión
+            clientes_data = obtener_clientes(session) # Pasar la sesión a obtener_clientes
         if not clientes_data:
             self.cliente_combo.addItem("No hay clientes registrados", None)
             self.guardar_btn.setEnabled(False)
@@ -133,16 +137,26 @@ class PedidosTab(QWidget):
             return
 
         try:
-            guardar_pedido(
+            # Crear un objeto PedidoCreate
+            pedido_data = PedidoCreate(
                 producto=producto,
                 descripcion=descripcion,
                 cantidad=cantidad,
                 precio_unitario=precio_unitario,
+                precio_total=cantidad * precio_unitario, # Calcular precio_total
                 modalidad_pago=modalidad_pago,
-                fecha_entrega=fecha_entrega,
+                fecha_entrega=datetime.combine(fecha_entrega, datetime.min.time()),
                 estado=estado,
-                cliente_id=cliente_id
+                cliente_id=cliente_id,
+                fecha_vencimiento=datetime.combine(fecha_entrega, datetime.min.time()), # Por simplicidad, misma que fecha_entrega
+                monto_pagado=0.0, # Inicialmente 0
+                saldo_pendiente=cantidad * precio_unitario, # Inicialmente igual a precio_total
+                estado_pago="pendiente" # Estado de pago inicial
             )
+            
+            with SessionLocal() as session:
+                guardar_pedido(session, pedido_data)
+
             QMessageBox.information(self, "Éxito", "Pedido guardado correctamente.")
             
             # Limpiar campos después de guardar
@@ -167,9 +181,8 @@ class PedidosTab(QWidget):
         if estado == "":
             estado = None
 
-        with get_session() as session:
-            controller = PedidoController(session)
-            pedidos = controller.obtener_pedidos(
+        with SessionLocal() as session:
+            pedidos = obtener_pedidos(session,
                 cliente_ci=cliente_ci if cliente_ci else None,
                 producto=producto if producto else None,
                 estado=estado
@@ -191,7 +204,13 @@ class PedidosTab(QWidget):
             self.pedidos_table.setItem(row_idx, 4, QTableWidgetItem(f"${pedido.precio_unitario:,.2f}"))
             self.pedidos_table.setItem(row_idx, 5, QTableWidgetItem(f"${pedido.precio_total:,.2f}"))
             self.pedidos_table.setItem(row_idx, 6, QTableWidgetItem(pedido.modalidad_pago))
-            self.pedidos_table.setItem(row_idx, 7, QTableWidgetItem(pedido.fecha_entrega.strftime('%d/%m/%Y')))
+            
+            # Asegurarse de que fecha_entrega sea un objeto de fecha/hora antes de formatear
+            if isinstance(pedido.fecha_entrega, (datetime, QDate)):
+                self.pedidos_table.setItem(row_idx, 7, QTableWidgetItem(pedido.fecha_entrega.strftime('%d/%m/%Y')))
+            else:
+                self.pedidos_table.setItem(row_idx, 7, QTableWidgetItem(str(pedido.fecha_entrega))) # Mostrar como string si no es fecha
+            
             self.pedidos_table.setItem(row_idx, 8, QTableWidgetItem(pedido.estado.capitalize()))
 
             # Añadir botón "Ver Historial"

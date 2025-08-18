@@ -1,8 +1,9 @@
 # Controlador para la lógica de negocio del Historial de Pedidos
 
-from db import get_session
-from modelos.historial import HistorialPedido
-from modelos.pedido import Pedido # Para asociar el historial a un pedido
+from sqlalchemy.orm import Session
+from src.db import SessionLocal
+from src.modelos.historial import HistorialPedido
+from src.modelos.pedido import Pedido # Para asociar el historial a un pedido
 import datetime
 
 class HistorialController:
@@ -32,14 +33,13 @@ def registrar_historial_evento(pedido_id, estado, observacion=None):
     """
     Función de utilidad para registrar un evento en el historial de un pedido.
     """
-    with get_session() as session:
+    with SessionLocal() as session:
         controller = HistorialController(session)
         return controller.registrar_evento(pedido_id, estado, observacion)
 
-def obtener_historial_completo_pedido(pedido_id):
+def obtener_historial_completo_pedido(session: Session, pedido_id: int):
     """
     Función de utilidad para obtener el historial completo de un pedido.
     """
-    with get_session() as session:
-        controller = HistorialController(session)
-        return controller.obtener_historial_por_pedido(pedido_id)
+    controller = HistorialController(session)
+    return controller.obtener_historial_por_pedido(pedido_id)

@@ -1,6 +1,6 @@
 import re
 from sqlalchemy.orm import Session, joinedload # Importar joinedload
-from ..db import get_session
+from ..db import SessionLocal
 from ..modelos.cliente import Cliente
 from ..api_v1.schemas.cliente_schemas import ClienteCreate
 from ..modelos.pedido import Pedido # Importar Pedido para la relación

@@ -4,11 +4,18 @@ from ..modelos.cliente import Cliente # Importar el modelo Cliente
 from ..api_v1.schemas.pedido_schemas import PedidoCreate
 from typing import Optional
 
-def obtener_pedidos(db: Session, skip: int = 0, limit: int = 100):
+def obtener_pedidos(db: Session, cliente_ci: Optional[str] = None, producto: Optional[str] = None, estado: Optional[str] = None, skip: int = 0, limit: int = 100):
     """
-    Obtiene todos los pedidos de la base de datos, con paginación.
+    Obtiene todos los pedidos de la base de datos, con paginación y filtros opcionales.
     """
-    return db.query(Pedido).offset(skip).limit(limit).all()
+    query = db.query(Pedido)
+    if cliente_ci:
+        query = query.join(Cliente).filter(Cliente.ci == cliente_ci)
+    if producto:
+        query = query.filter(Pedido.producto.ilike(f"%{producto}%"))
+    if estado:
+        query = query.filter(Pedido.estado == estado)
+    return query.offset(skip).limit(limit).all()
 
 def guardar_pedido(db: Session, pedido: PedidoCreate):
     """

@@ -1,13 +1,13 @@
 try:
-    from PyQt5.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QComboBox, QTableWidget, QTableWidgetItem, QHeaderView
+    from PyQt5.QtWidgets import QWidget, QVBoxLayout, QLabel, QPushButton, QComboBox, QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox
 except ImportError:
     raise ImportError("PyQt5 no está instalado. Instala con 'pip install PyQt5'")
 
-from modelos.pedido import Pedido
-from modelos.cliente import Cliente
-from modelos.pago import Pago
-from modelos.historial import HistorialPedido
-from db import get_session # Usar get_session
+from src.modelos.pedido import Pedido
+from src.modelos.cliente import Cliente
+from src.modelos.pago import Pago
+from src.modelos.historial import HistorialPedido
+from src.db import SessionLocal # Usar SessionLocal
 
 class ReportesTab(QWidget):
     def __init__(self):
@@ -20,7 +20,9 @@ class ReportesTab(QWidget):
         self.generar_btn.clicked.connect(self.generar_reporte)
 
         self.report_table = QTableWidget()
-        self.report_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        header = self.report_table.horizontalHeader() # Obtener el encabezado
+        if header: # Verificar si el encabezado no es None
+            header.setSectionResizeMode(QHeaderView.Stretch)
 
         layout.addWidget(QLabel("<h2>Generación de Reportes</h2>"))
         layout.addWidget(self.reporte_combo)
@@ -42,8 +44,7 @@ class ReportesTab(QWidget):
         self.report_table.setColumnCount(2)
         self.report_table.setHorizontalHeaderLabels(["Estado", "Cantidad de Pedidos"])
         
-        with get_session() as session:
-            # Consulta para contar pedidos por estado
+        with SessionLocal() as session: # Usar SessionLocal
             from sqlalchemy import func
             resultados = session.query(Pedido.estado, func.count(Pedido.id)).group_by(Pedido.estado).all()
         
@@ -56,8 +57,8 @@ class ReportesTab(QWidget):
         self.report_table.clear()
         self.report_table.setColumnCount(2)
         self.report_table.setHorizontalHeaderLabels(["Método de Pago", "Total Pagado"])
-
-        with get_session() as session:
+        
+        with SessionLocal() as session: # Usar SessionLocal
             from sqlalchemy import func
             resultados = session.query(Pago.metodo, func.sum(Pago.monto)).group_by(Pago.metodo).all()
         

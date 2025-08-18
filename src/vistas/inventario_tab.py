@@ -3,9 +3,9 @@ try:
 except ImportError:
     raise ImportError("PyQt5 no está instalado. Instala con 'pip install PyQt5'")
 
-from modelos.producto import Producto
-from modelos.inventario import Inventario
-from db import get_session # Usar get_session
+from src.modelos.producto import Producto
+from src.modelos.inventario import Inventario
+from src.db import SessionLocal # Usar SessionLocal
 
 class InventarioTab(QWidget):
     def __init__(self):
@@ -25,7 +25,9 @@ class InventarioTab(QWidget):
         self.inventario_table = QTableWidget()
         self.inventario_table.setColumnCount(3)
         self.inventario_table.setHorizontalHeaderLabels(["ID Producto", "Producto", "Cantidad"])
-        self.inventario_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        header = self.inventario_table.horizontalHeader() # Obtener el encabezado
+        if header: # Verificar si el encabezado no es None
+            header.setSectionResizeMode(QHeaderView.Stretch)
         self.inventario_table.setEditTriggers(QTableWidget.NoEditTriggers)
 
         layout.addWidget(QLabel("Gestión de Inventario. Actualiza las cantidades de productos."))
@@ -38,7 +40,7 @@ class InventarioTab(QWidget):
 
     def cargar_inventario(self):
         self.inventario_table.setRowCount(0)
-        with get_session() as session:
+        with SessionLocal() as session: # Usar SessionLocal
             inventarios = session.query(Inventario).all()
             for row_idx, inv in enumerate(inventarios):
                 self.inventario_table.insertRow(row_idx)
@@ -61,7 +63,7 @@ class InventarioTab(QWidget):
             QMessageBox.warning(self, "Validación", "ID Producto y Cantidad deben ser números válidos.")
             return
 
-        with get_session() as session:
+        with SessionLocal() as session: # Usar SessionLocal
             inventario = session.query(Inventario).filter_by(producto_id=producto_id).first()
             if inventario:
                 inventario.cantidad = cantidad
