@@ -1,4 +1,5 @@
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, case
 from ..modelos.pedido import Pedido
 from ..modelos.cliente import Cliente
 from ..modelos.producto import Producto
@@ -10,13 +11,24 @@ import csv
 
 def generar_reporte_ventas_por_periodo(db: Session, fecha_inicio: datetime, fecha_fin: datetime) -> List[Dict[str, Any]]:
     """
-    Genera un reporte de ventas totales y número de pedidos dentro de un período específico.
+    Genera un reporte de ventas totales y número de pedidos dentro de un período específico,
+    optimizando la consulta para que se realice en la base de datos.
     """
-    pedidos = db.query(Pedido).filter(Pedido.fecha_creacion >= fecha_inicio, Pedido.fecha_creacion <= fecha_fin).all()
-    
-    total_ventas = sum(pedido.precio_total for pedido in pedidos)
-    numero_pedidos = len(pedidos)
-    
+    query_result = db.query(
+        func.sum(Pedido.precio_total).label("total_ventas"),
+        func.count(Pedido.id).label("numero_pedidos")
+    ).filter(
+        Pedido.fecha_creacion >= fecha_inicio,
+        Pedido.fecha_creacion <= fecha_fin
+    ).first()
+
+    if query_result:
+        total_ventas = query_result.total_ventas or 0
+        numero_pedidos = query_result.numero_pedidos or 0
+    else:
+        total_ventas = 0
+        numero_pedidos = 0
+
     return [{
         "fecha_inicio": fecha_inicio.isoformat(),
         "fecha_fin": fecha_fin.isoformat(),
@@ -26,20 +38,22 @@ def generar_reporte_ventas_por_periodo(db: Session, fecha_inicio: datetime, fech
 
 def generar_reporte_pedidos_por_estado(db: Session) -> Dict[str, int]:
     """
-    Genera un reporte del número de pedidos por cada estado (pendiente, completado, cancelado, etc.).
+    Genera un reporte del número de pedidos por cada estado, utilizando una consulta de agregación.
     """
-    estados = {}
-    pedidos = db.query(Pedido).all()
-    for pedido in pedidos:
-        estado = pedido.estado
-        estados[estado] = estados.get(estado, 0) + 1
-    return estados
+    query_result = db.query(
+        Pedido.estado,
+        func.count(Pedido.id)
+    ).group_by(Pedido.estado).all()
+
+    return {estado: count for estado, count in query_result}
 
 def generar_reporte_pagos_pendientes(db: Session) -> List[Dict[str, Any]]:
     """
-    Genera un reporte de pedidos con pagos pendientes.
+    Genera un reporte de pedidos con pagos pendientes, utilizando joinedload para evitar consultas N+1.
     """
-    pedidos_pendientes = db.query(Pedido).filter(Pedido.estado_pago != 'pagado').all()
+    pedidos_pendientes = db.query(Pedido).options(
+        joinedload(Pedido.cliente)
+    ).filter(Pedido.estado_pago != 'pagado').all()
     
     reporte = []
     for pedido in pedidos_pendientes:
@@ -57,72 +71,74 @@ def generar_reporte_pagos_pendientes(db: Session) -> List[Dict[str, Any]]:
 
 def generar_reporte_productos_mas_vendidos(db: Session, limit: int = 10) -> List[Dict[str, Any]]:
     """
-    Genera un reporte de los productos más vendidos por cantidad.
+    Genera un reporte de los productos más vendidos por cantidad, utilizando una consulta de agregación.
     """
-    productos_vendidos = {}
-    pedidos = db.query(Pedido).all()
-    for pedido in pedidos:
-        productos_vendidos[pedido.producto] = productos_vendidos.get(pedido.producto, 0) + pedido.cantidad
-    
-    reporte_ordenado = sorted(productos_vendidos.items(), key=lambda item: item[1], reverse=True)
-    
-    return [{"producto": producto, "cantidad_vendida": cantidad} for producto, cantidad in reporte_ordenado[:limit]]
+    query_result = db.query(
+        Pedido.producto,
+        func.sum(Pedido.cantidad).label("cantidad_vendida")
+    ).group_by(Pedido.producto).order_by(func.sum(Pedido.cantidad).desc()).limit(limit).all()
+
+    return [{"producto": producto, "cantidad_vendida": cantidad} for producto, cantidad in query_result]
 
 def generar_reporte_clientes_morosos(db: Session) -> List[Dict[str, Any]]:
     """
-    Genera un reporte de clientes con pedidos vencidos y saldo pendiente.
+    Genera un reporte de clientes con pedidos vencidos y saldo pendiente, optimizado en una sola consulta.
     """
     now = datetime.now()
-    clientes_morosos = db.query(Cliente).join(Pedido).filter(
+    
+    subquery = db.query(
+        Pedido.cliente_id,
+        func.sum(Pedido.saldo_pendiente).label("total_saldo_pendiente_vencido"),
+        func.count(Pedido.id).label("numero_pedidos_morosos")
+    ).filter(
         Pedido.estado_pago != 'pagado',
         Pedido.fecha_vencimiento != None,
         Pedido.fecha_vencimiento < now
-    ).distinct(Cliente.id).all() # Usar distinct para evitar duplicados de clientes
+    ).group_by(Pedido.cliente_id).subquery()
+
+    clientes_morosos = db.query(
+        Cliente.id,
+        Cliente.nombre,
+        Cliente.email,
+        subquery.c.total_saldo_pendiente_vencido,
+        subquery.c.numero_pedidos_morosos
+    ).join(subquery, Cliente.id == subquery.c.cliente_id).all()
 
     reporte = []
     for cliente in clientes_morosos:
-        pedidos_morosos_cliente = db.query(Pedido).filter(
-            Pedido.cliente_id == cliente.id,
-            Pedido.estado_pago != 'pagado',
-            Pedido.fecha_vencimiento != None,
-            Pedido.fecha_vencimiento < now
-        ).all()
-        
-        saldo_pendiente_cliente = sum(p.saldo_pendiente for p in pedidos_morosos_cliente)
-        
         reporte.append({
             "cliente_id": cliente.id,
             "nombre_cliente": cliente.nombre,
             "email_cliente": cliente.email,
-            "total_saldo_pendiente_vencido": saldo_pendiente_cliente,
-            "numero_pedidos_morosos": len(pedidos_morosos_cliente)
+            "total_saldo_pendiente_vencido": cliente.total_saldo_pendiente_vencido,
+            "numero_pedidos_morosos": cliente.numero_pedidos_morosos
         })
     return reporte
 
 def enviar_recordatorios_pago(db: Session):
     """
     Identifica pedidos con saldo pendiente y fecha de vencimiento próxima o pasada
-    y simula el envío de recordatorios.
+    y simula el envío de recordatorios, usando joinedload.
     """
     now = datetime.now()
-    pedidos_con_recordatorio = db.query(Pedido).filter(
+    pedidos_con_recordatorio = db.query(Pedido).options(
+        joinedload(Pedido.cliente)
+    ).filter(
         Pedido.estado_pago.in_(['pendiente', 'parcial']),
-        Pedido.fecha_vencimiento != None, # Asegurarse de que fecha_vencimiento no es None
-        Pedido.fecha_vencimiento <= now + timedelta(days=7) # Vencidos o por vencer en 7 días
+        Pedido.fecha_vencimiento != None,
+        Pedido.fecha_vencimiento <= now + timedelta(days=7)
     ).all()
 
     if not pedidos_con_recordatorio:
-        print("No hay pedidos que requieran recordatorio de pago en este momento.")
         return {"mensaje": "No hay pedidos que requieran recordatorio de pago."}
 
     recordatorios_enviados = []
     for pedido in pedidos_con_recordatorio:
         cliente_email = pedido.cliente.email if pedido.cliente and pedido.cliente.email else "N/A"
-        # Comprobar si fecha_vencimiento no es None antes de formatear
         fecha_vencimiento_str = pedido.fecha_vencimiento.strftime('%Y-%m-%d') if pedido.fecha_vencimiento else "N/A"
         mensaje = (f"RECORDATORIO DE PAGO: Pedido ID {pedido.id}, Cliente: {pedido.cliente.nombre if pedido.cliente else 'N/A'} ({cliente_email}). "
                    f"Saldo Pendiente: {pedido.saldo_pendiente:.2f}. Fecha de Vencimiento: {fecha_vencimiento_str}.")
-        print(mensaje) # Simula el envío de correo electrónico o notificación
+        print(mensaje)
         recordatorios_enviados.append({
             "pedido_id": pedido.id,
             "cliente_id": pedido.cliente_id,
@@ -133,14 +149,13 @@ def enviar_recordatorios_pago(db: Session):
 
 def generar_reporte_pedidos_csv(db: Session) -> Any:
     """
-    Genera un reporte de todos los pedidos en formato CSV.
+    Genera un reporte de todos los pedidos en formato CSV, usando joinedload.
     """
-    pedidos = db.query(Pedido).all()
+    pedidos = db.query(Pedido).options(joinedload(Pedido.cliente)).all()
     
     output = io.StringIO()
     writer = csv.writer(output)
     
-    # Encabezados CSV
     headers = [
         "ID Pedido", "Producto", "Descripcion", "Cantidad", "Precio Unitario", 
         "Precio Total", "Modalidad Pago", "Fecha Entrega", "Estado Pedido", 

@@ -2,7 +2,7 @@ from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 import datetime as dt # Importar datetime como dt
 from typing import Optional
-from .base import Base
+from src.db import Base
 
 class Pedido(Base):
     __tablename__ = 'pedidos'

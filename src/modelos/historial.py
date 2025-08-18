@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, DateTime, String, ForeignKey
-from .base import Base
+from src.db import Base
 
 class HistorialPedido(Base):
     __tablename__ = 'historial_pedidos'

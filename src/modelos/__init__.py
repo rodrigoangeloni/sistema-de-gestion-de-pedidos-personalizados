@@ -1,5 +1,5 @@
 # Importar todos los modelos para que SQLAlchemy los registre
-from .base import Base
+from src.db import Base
 from .cliente import Cliente
 from .entrega import Entrega
 from .firma_digital import FirmaDigital

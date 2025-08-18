@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, DateTime, String, ForeignKey
-from .base import Base
+from src.db import Base
 
 class Entrega(Base):
     __tablename__ = 'entregas'

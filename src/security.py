@@ -2,15 +2,22 @@ from datetime import datetime, timedelta, timezone
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 from typing import Optional
+import os
+from dotenv import load_dotenv
+
+# Cargar las variables de entorno desde el archivo .env
+load_dotenv()
 
 # Configuración de Passlib para el hash de contraseñas
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# Configuración de JWT
-# En una aplicación real, estas claves deben estar en variables de entorno
-SECRET_KEY = "una-clave-secreta-muy-segura-y-dificil-de-adivinar"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+# Configuración de JWT (leída desde variables de entorno)
+SECRET_KEY = os.getenv("SECRET_KEY", "default-secret-key-for-development")
+ALGORITHM = os.getenv("ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", 30))
+
+if SECRET_KEY == "default-secret-key-for-development":
+    print("ADVERTENCIA: Utilizando clave secreta por defecto. No usar en producción.")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
@@ -27,13 +34,12 @@ def get_password_hash(password: str) -> str:
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     """
     Crea un nuevo token de acceso JWT.
-    Ahora incluye el rol del usuario en el payload.
     """
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=15)
+        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt

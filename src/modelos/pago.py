@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, Float, DateTime, String, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column # Importar Mapped y mapped_column
-from .base import Base
+from src.db import Base
 from datetime import datetime # Importar datetime
 from typing import Optional
 

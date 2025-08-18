@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, String, ForeignKey
-from .base import Base # Importar Base desde el archivo base
+from src.db import Base # Importar Base desde el archivo base
 from sqlalchemy.orm import relationship # Importar relationship
 
 class Inventario(Base):

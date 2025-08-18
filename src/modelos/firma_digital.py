@@ -1,5 +1,5 @@
 from sqlalchemy import Column, Integer, DateTime, String, ForeignKey
-from .base import Base
+from src.db import Base
 
 class FirmaDigital(Base):
     __tablename__ = 'firmas_digitales'

@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
-from .base import Base
+from src.db import Base
 from typing import Optional
 
 class Usuario(Base):
