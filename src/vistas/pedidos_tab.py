@@ -114,7 +114,10 @@ class PedidosTab(QWidget):
             self.cliente_combo.addItem("No hay clientes registrados", None)
             self.guardar_btn.setEnabled(False)
         else:
-            for nombre, ci, id_cliente in clientes_data:
+            for cliente in clientes_data:
+                nombre = cliente.nombre
+                ci = cliente.ci
+                id_cliente = cliente.id
                 self.cliente_combo.addItem(f"{nombre} ({ci})", id_cliente)
             self.guardar_btn.setEnabled(True)
 

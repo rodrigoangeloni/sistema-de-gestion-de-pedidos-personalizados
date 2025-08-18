@@ -92,7 +92,12 @@ class PagosTab(QWidget):
             self.pedido_combo.addItem("No hay pedidos registrados", None)
             self.guardar_btn.setEnabled(False)
         else:
-            for pedido_id, producto, precio_total, cliente_nombre, cliente_ci in pedidos_data:
+            for pedido in pedidos_data:
+                pedido_id = pedido.id
+                producto = pedido.producto
+                precio_total = pedido.precio_total
+                cliente_nombre = pedido.cliente.nombre if pedido.cliente else "N/A"
+                cliente_ci = pedido.cliente.ci if pedido.cliente else "N/A"
                 self.pedido_combo.addItem(f"Pedido ID: {pedido_id} - {producto} (Total: ${precio_total:,.2f})", pedido_id)
             self.guardar_btn.setEnabled(True)
         self.actualizar_info_pedido() # Actualizar info después de recargar pedidos

@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import joinedload
 from ..modelos.pedido import Pedido
 from ..modelos.cliente import Cliente # Importar el modelo Cliente
 from ..api_v1.schemas.pedido_schemas import PedidoCreate
@@ -8,7 +9,7 @@ def obtener_pedidos(db: Session, cliente_ci: Optional[str] = None, producto: Opt
     """
     Obtiene todos los pedidos de la base de datos, con paginación y filtros opcionales.
     """
-    query = db.query(Pedido)
+    query = db.query(Pedido).join(Cliente).options(joinedload(Pedido.cliente))
     if cliente_ci:
         query = query.join(Cliente).filter(Cliente.ci == cliente_ci)
     if producto:
